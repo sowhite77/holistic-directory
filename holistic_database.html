@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DMV Holistic Health Professionals</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    /* BACKGROUND IMAGE */
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background-image:
+        linear-gradient(
+          rgba(245, 247, 246, 0.88),
+          rgba(245, 247, 246, 0.88)
+        ),
+        url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee");
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
+
+    h1, h2 {
+      text-align: center;
+    }
+
+    .controls, .form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    input, select, button {
+      padding: 8px;
+      font-size: 14px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      cursor: pointer;
+      background: #2f7d6d;
+      color: white;
+      border: none;
+    }
+
+    button:hover {
+      background: #256457;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      max-width: 900px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .card h3 {
+      margin: 0 0 5px 0;
+    }
+
+    .meta {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 6px;
+    }
+
+    .tag {
+      display: inline-block;
+      background: #e6efe9;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      margin-right: 6px;
+      margin-top: 4px;
+    }
+
+    .divider {
+      margin: 30px auto;
+      border-top: 1px solid #ccc;
+      max-width: 900px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>DMV Holistic Health Professionals</h1>
+
+<!-- SEARCH & FILTERS -->
+<div class="controls">
+  <input id="searchInput" placeholder="Search…" />
+  <select id="typeFilter"><option value="">All Types</option></select>
+  <select id="regionFilter"><option value="">All Regions</option></select>
+</div>
+
+<div class="divider"></div>
+
+<!-- ADD FORM -->
+<h2>Add New Professional</h2>
+
+<div class="form">
+  <input id="name" placeholder="Name" />
+  <input id="business" placeholder="Business Name" />
+  <input id="address" placeholder="Address" />
+  <input id="specialties" placeholder="Specialties / Services" />
+  <input id="type" placeholder="Type (e.g. Acupuncturist)" />
+  <input id="region" placeholder="Region (e.g. Washington DC)" />
+  <button onclick="addProfessional()">Add</button>
+</div>
+
+<div class="divider"></div>
+
+<!-- RESULTS -->
+<div id="results"></div>
+
+<script>
+  let allProfessionals = [];
+
+  async function loadCSV() {
+    const response = await fetch('DMV_Holistic_Health_Professionals.csv');
+    const text = await response.text();
+    const lines = text.split('\n').filter(l => l.trim());
+    const headers = lines[0].split(',');
+
+    return lines.slice(1).map(line => {
+      const values = line.split(',');
+      const obj = {};
+      headers.forEach((h, i) => obj[h.trim()] = values[i]?.trim() || '');
+      return {
+        name: obj["Name"],
+        business: obj["Business Name"],
+        address: obj["Address"],
+        specialties: obj["Specialties/Services"],
+        type: obj["Type"],
+        region: obj["Region"]
+      };
+    });
+  }
+
+  function populateFilters(data) {
+    typeFilter.innerHTML = '<option value="">All Types</option>';
+    regionFilter.innerHTML = '<option value="">All Regions</option>';
+
+    [...new Set(data.map(p => p.type).filter(Boolean))].sort()
+      .forEach(t => typeFilter.add(new Option(t, t)));
+
+    [...new Set(data.map(p => p.region).filter(Boolean))].sort()
+      .forEach(r => regionFilter.add(new Option(r, r)));
+  }
+
+  function render(data) {
+    results.innerHTML = '';
+    data.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <h3>${p.name}</h3>
+        <div class="meta">${p.business}</div>
+        <div class="meta">${p.address}</div>
+        <div class="meta">${p.specialties}</div>
+        <span class="tag">${p.type}</span>
+        <span class="tag">${p.region}</span>
+      `;
+      results.appendChild(card);
+    });
+  }
+
+  function applyFilters() {
+    const search = searchInput.value.toLowerCase();
+    render(allProfessionals.filter(p =>
+      (!search || `${p.name} ${p.business} ${p.specialties}`.toLowerCase().includes(search)) &&
+      (!typeFilter.value || p.type === typeFilter.value) &&
+      (!regionFilter.value || p.region === regionFilter.value)
+    ));
+  }
+
+  function addProfessional() {
+    if (!name.value || !type.value || !region.value) {
+      alert('Name, Type, and Region are required.');
+      return;
+    }
+
+    allProfessionals.push({
+      name: name.value,
+      business: business.value,
+      address: address.value,
+      specialties: specialties.value,
+      type: type.value,
+      region: region.value
+    });
+
+    populateFilters(allProfessionals);
+    applyFilters();
+    document.querySelectorAll('.form input').forEach(i => i.value = '');
+  }
+
+  searchInput.oninput = applyFilters;
+  typeFilter.onchange = applyFilters;
+  regionFilter.onchange = applyFilters;
+
+  loadCSV().then(data => {
+    allProfessionals = data;
+    populateFilters(data);
+    render(data);
+  });
+</script>
+
+</body>
+</html>
